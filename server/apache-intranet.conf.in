@@ -1,0 +1,5 @@
+# Koha Bridge: import progress page and imported images, staff site.
+# Installed by server/install.sh for the Koha instance __INSTANCE__.
+Alias "/bridgestatus.html" "/var/lib/koha/__INSTANCE__/bridge-status-public/bridgestatus.html"
+Alias "/bridgestatus.json" "/var/lib/koha/__INSTANCE__/bridge-status-public/bridgestatus.json"
+Include /etc/koha-bridge/apache-__INSTANCE__-assets.conf

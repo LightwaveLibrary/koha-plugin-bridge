@@ -200,12 +200,12 @@ sub configuration_proposal {
         open my $fh,'<:raw',$target or fail('destination_configuration_unavailable');
         my $n=read($fh,my $current,4*1024**2+1);fail('destination_configuration_unavailable') unless defined($n) && $n<=4*1024**2;
         my $source=read_bytes($store,"$id.source-koha-conf.xml",4*1024**2);
-        fail('external_configuration_include_requires_review') if $source =~ /<!\s*(?:DOCTYPE|ENTITY)/i || $current =~ /<!\s*(?:DOCTYPE|ENTITY)/i;
         my $parser=XML::LibXML->new(no_network=>1,expand_entities=>0,load_ext_dtd=>0);
         my $src=$parser->load_xml(string=>$source);my $dst=$parser->load_xml(string=>$current);
+        # Ask the parser, because Koha's own template mentions <!ENTITY in a comment.
+        fail('external_configuration_include_requires_review') if grep {$_->internalSubset || $_->externalSubset} $src,$dst;
         my ($sc)=$src->findnodes('/yazgfs/config');my ($dc)=$dst->findnodes('/yazgfs/config');
         fail('configuration_layout_requires_review') unless $sc && $dc;
-        fail('external_configuration_include_requires_review') if $src->findnodes('//*[namespace-uri()="http://www.w3.org/2001/XInclude"]');
         my @changed;
         my %assets=map {($_->{source_path}//'')=>$_} @{$self->{profile}{referenced_files}};
         my $rewrite=sub {
@@ -227,6 +227,10 @@ sub configuration_proposal {
         };
         for my $name (@XML_LIBRARY) {
             my @source_nodes=$sc->findnodes('./'.$name);next unless @source_nodes;
+            # Every packaged koha-conf.xml has includes in its Zebra sections, which
+            # are never copied. Only an include inside a copied setting matters.
+            fail('external_configuration_include_requires_review')
+                if grep {$_->findnodes('descendant-or-self::*[namespace-uri()="http://www.w3.org/2001/XInclude"]')} @source_nodes;
             my @target_nodes=$dc->findnodes('./'.$name);
             my $before=join('',map {$_->toString(0)} @target_nodes);
             my @copies=map {$dst->importNode($_,1)} @source_nodes;

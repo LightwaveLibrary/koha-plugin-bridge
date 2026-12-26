@@ -1,52 +1,129 @@
-# Koha Bridge
+<p align="center">
+  <a href="https://koha.pro/bridge/"><img src="docs/images/koha-bridge-banner.jpg" alt="Koha Bridge: a bridge connects an older Koha to a new Koha version, with arrows showing the migration path." width="100%"></a>
+</p>
 
-Koha Bridge moves a library's data from one Koha server to another, including
-between different Koha versions. It is two Koha plugins:
+<h1 align="center"><img src="docs/images/icon.svg" alt="" width="30"> Koha Bridge</h1>
 
-- **Koha Bridge Export** (`export/`) runs on the old server. It reads the
-  official Koha tables and the source configuration, and creates one ZIP.
-- **Koha Bridge Import** (`import/`) runs on the new server. It makes a verified
-  recovery backup, then **replaces the existing library data** with the ZIP's
-  data, adapting it to the new server's Koha version.
+<p align="center"><strong>Your library. Its next chapter.</strong><br>
+A clearer path from the Koha you have to the Koha you're ready for.</p>
 
-The bundled table lists cover Koha 3.18 to 26.05.
+<p align="center">
+  <a href="https://github.com/LightwaveLibrary/koha-bridge/releases/latest"><img src="https://img.shields.io/github/v/release/LightwaveLibrary/koha-bridge?style=for-the-badge&label=release&labelColor=002f65&color=268563" alt="Latest release"></a>
+  <a href="https://github.com/LightwaveLibrary/koha-bridge/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/LightwaveLibrary/koha-bridge/release.yml?branch=main&style=for-the-badge&label=build&labelColor=002f65" alt="Build status"></a>
+  <img src="https://img.shields.io/badge/Koha-3.18_to_26.05-23a5e6?style=for-the-badge&labelColor=002f65" alt="Koha 3.18 to 26.05">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL_v3-07448f?style=for-the-badge&labelColor=002f65" alt="License: GPL v3"></a>
+  <a href="https://koha.pro/bridge/"><img src="https://img.shields.io/badge/koha.pro-bridge-7ec9ff?style=for-the-badge&labelColor=002f65" alt="koha.pro/bridge"></a>
+</p>
 
-> **Keep export ZIPs private.** They contain the library's data, passwords and
-> encryption keys. Never commit one to this repository.
+<p align="center">
+  <a href="https://github.com/LightwaveLibrary/koha-bridge/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://koha.pro/bridge/instructions.html"><strong>Instructions</strong></a> ·
+  <a href="#use-it"><strong>Use it</strong></a> ·
+  <a href="#build-and-release"><strong>Build and release</strong></a>
+</p>
 
-## Build
+Koha Bridge moves a library's data from one [Koha](https://koha-community.org/)
+server to another, including between different Koha versions. It is two Koha
+plugins with matching versions.
 
-    ./build.sh
+```mermaid
+flowchart LR
+    A["Older Koha<br/>Bridge Export"] -->|"one ZIP"| B["New Koha<br/>Bridge Import"]
+    B --> C["Verified backup"] --> D["Replace library data"] --> E["Report"]
+    classDef old fill:#885714,stroke:#885714,color:#ffffff
+    classDef new fill:#268563,stroke:#268563,color:#ffffff
+    classDef step fill:#002f65,stroke:#7ec9ff,color:#ffffff
+    class A old
+    class B new
+    class C,D,E step
+```
 
-This needs `zip`, and writes an installable `.kpz` file for each plugin to `dist/`.
+| Plugin | Runs on | What it does |
+| --- | --- | --- |
+| **Koha Bridge Export** | The old server | Reads the official Koha tables and the source configuration, and creates one ZIP. The source is read-only. |
+| **Koha Bridge Import** | The new server | Makes a verified backup, **replaces the library data** with the ZIP's data, and adapts it to the new Koha version. |
 
-## Use
+> [!CAUTION]
+> The import clears the existing library data first, then commits table by table.
+> If it stops partway, restore the backup before you try again.
+
+> [!WARNING]
+> An export ZIP contains library data, passwords and encryption keys. Keep it
+> private, and never commit one to this repository.
+
+## Use it
 
 Both plugins need a superlibrarian account.
 
-1. Install the export plugin on the old server, open it, choose **Create
+1. Download both `.kpz` files from the [latest release](https://github.com/LightwaveLibrary/koha-bridge/releases/latest).
+2. Install the export plugin on the old server. Open it, choose **Create
    export**, and download the ZIP.
-2. Install the import plugin on the new server, open it, and upload the ZIP.
-3. When the import finishes, download the report and the recovery backup, then
-   sign out, close the browser, and log in again.
+3. Install the import plugin on the new server. Open it, select the ZIP, and
+   click **Import ZIP**.
+4. When it finishes, download the import report and the existing database backup.
+5. Sign out, close the browser, and sign in again. If the report says settings
+   were applied, restart Plack.
 
-The import clears the old data first and then commits table by table. If it
-stops partway, restore the recovery backup before trying again.
+> [!TIP]
+> **Is the new server behind Cloudflare?** Before you import, turn off its WAF
+> and rate limiting rules for the site. Cloudflare also rejects uploads over
+> 100 MB on Free and Pro plans, or 200 MB on Business, even with those rules off.
+> For a larger ZIP, switch the site's DNS record to "DNS only" during the import.
+> That exposes the server's IP address, and the server needs its own valid HTTPS
+> certificate. Turn everything back on afterwards.
 
-### Uploads over 100 MB through Cloudflare
+## Server files (optional)
 
-Cloudflare rejects uploads over 100 MB on its Free and Pro plans. For a larger
-ZIP, switch the staff site's DNS record to "DNS only" during the import, then
-switch it back to "Proxied".
+Without these, library data still imports, but three things don't happen on
+their own: the old server's time zone, login and mail settings aren't applied,
+the public progress page doesn't load, and imported template images don't show.
 
-## Known gaps
+They're for Koha servers installed from the Debian packages. Unpack
+`koha-bridge-server-VERSION.tar.gz` on the new server before you import, then run
+this with your Koha instance's name:
 
-This source was recovered from the packaged 0.3.13 plugins. The code refers to
-these files, which were not in the packages:
+    sudo ./install.sh INSTANCE
 
-- `apply_koha_bridge_configuration.py` and
-  `/usr/local/libexec/koha-bridge-apply-runtime-<instance>`, which apply the
-  imported login and mail settings.
-- `tools/build_schema_families.py`, which generates `SchemaFamilies.pm`.
-- The web server configuration for `/bridgestatus.html`, `/bridgestatus.json`
-  and `/bridge-assets/`.
+It installs the settings helper and a sudo rule that lets the import plugin run
+only that helper. It then shows you two lines to add to the site's Apache
+configuration.
+
+If an import has already prepared settings, you can check and apply them yourself:
+
+    cd /usr/local/libexec/koha-bridge
+    sudo ./apply_koha_bridge_configuration.py --check INSTANCE
+    sudo ./apply_koha_bridge_configuration.py INSTANCE
+
+The helper changes only time zone, LDAP, CAS, Shibboleth and mail settings. It
+refuses a proposal that touches anything else, and saves the previous
+`koha-conf.xml` in `/var/lib/koha-bridge`.
+
+## Build and release
+
+    tests/run.sh    # check and test
+    ./build.sh      # write the release files to dist/
+
+To publish a release:
+
+1. Raise `$VERSION` to the same number in `Export.pm` and `Import.pm`, and get
+   the change onto `main`.
+2. On GitHub, open **Actions**, choose **Build and release**, and click **Run
+   workflow**.
+
+GitHub tests and builds both plugins, then publishes the `.kpz` files, the server
+files and their checksums. It won't replace a version that's already released.
+
+To add a new Koha version, run `tools/build_schema_families.py`. It downloads
+Koha's published table lists and updates both plugins.
+
+| Folder | Contents |
+| --- | --- |
+| `export/`, `import/` | The two plugins |
+| `server/` | Settings helper, installer and Apache configuration |
+| `tools/` | Generator for the list of Koha versions |
+| `tests/` | Tests |
+
+## License
+
+[GNU General Public License v3](LICENSE). Made by
+[koha.pro](https://koha.pro) / Lightwave Library.

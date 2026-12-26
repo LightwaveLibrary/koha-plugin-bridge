@@ -1,0 +1,17 @@
+# Koha Bridge: images imported from the old server's templates.
+# Used by both the staff site and the public catalog of __INSTANCE__.
+Alias "/bridge-assets/" "/var/lib/koha/__INSTANCE__/bridge-status-public/assets/"
+<Directory "/var/lib/koha/__INSTANCE__/bridge-status-public">
+    Options None
+    AllowOverride None
+    Require all granted
+    <IfModule mod_headers.c>
+        Header always set X-Content-Type-Options "nosniff"
+    </IfModule>
+</Directory>
+<Directory "/var/lib/koha/__INSTANCE__/bridge-status-public/assets">
+    # An imported SVG file must not be able to run scripts on this site.
+    <IfModule mod_headers.c>
+        Header always set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    </IfModule>
+</Directory>

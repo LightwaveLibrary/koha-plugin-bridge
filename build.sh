@@ -1,14 +1,22 @@
 #!/bin/sh
-# Package both plugins as installable .kpz files in dist/.
+# Build the release files in dist/: one installable .kpz for each plugin, the
+# server files, and their checksums. Both plugins must have the same version.
 set -eu
 cd "$(dirname "$0")"
-mkdir -p dist
+
+version_of() { sed -n "s/^our \$VERSION = '\([0-9.]*\)';.*/\1/p" "$1"; }
+version=$(version_of import/Koha/Plugin/Pro/Koha/Import.pm)
+[ -n "$version" ] || { echo "No version found in Import.pm" >&2; exit 1; }
+[ "$version" = "$(version_of export/Koha/Plugin/Pro/Koha/Export.pm)" ] ||
+    { echo "Import.pm and Export.pm have different versions" >&2; exit 1; }
+if [ "${1:-}" = --version ]; then echo "$version"; exit; fi
+
+rm -rf dist
+mkdir dist
+dist=$PWD/dist
 for part in export import; do
-    case $part in export) name=Export ;; import) name=Import ;; esac
-    version=$(sed -n "s/^our \$VERSION = '\([0-9.]*\)';.*/\1/p" "$part/Koha/Plugin/Pro/Koha/$name.pm")
-    [ -n "$version" ] || { echo "No version found for $part" >&2; exit 1; }
-    out="$PWD/dist/koha-bridge-$part-$version.kpz"
-    rm -f "$out"
-    (cd "$part" && zip -qrX "$out" Koha)
-    echo "$out"
+    (cd "$part" && zip -qrX "$dist/koha-bridge-$part-$version.kpz" Koha)
 done
+tar -czf "$dist/koha-bridge-server-$version.tar.gz" --owner=0 --group=0 \
+    --exclude=__pycache__ --transform "s,^server,koha-bridge-server-$version," server
+(cd dist && sha256sum koha-bridge-* > SHA256SUMS && cat SHA256SUMS)

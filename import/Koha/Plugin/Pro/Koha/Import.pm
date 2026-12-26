@@ -8,10 +8,10 @@ use File::Path qw(remove_tree);
 use File::Spec;
 use File::Basename qw(basename);
 use Koha::Plugin::Pro::Koha::Import::Store;
-our $VERSION = '0.3.13';
+our $VERSION = '0.3.14';
 our $metadata = {name=>'Koha Bridge Import', author=>'koha.pro',
     description=>'Replace the existing library dataset from an export ZIP, with verified recovery backup and automatic version adaptations.',
-    date_authored=>'2026-11-15', date_updated=>'2026-11-16', minimum_version=>'3.18.00.000', version=>$VERSION};
+    date_authored=>'2026-11-15', date_updated=>'2026-12-26', minimum_version=>'3.18.00.000', version=>$VERSION};
 sub new { my ($class,$args)=@_; $args||={}; $args->{metadata}=$metadata; return $class->SUPER::new($args) }
 sub install { return 1 }
 sub upgrade { return 1 }
@@ -162,7 +162,7 @@ sub configure {
     my $busy=$job && $job->{state} =~ /\A(?:queued|running)\z/;
     print '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Import Koha</title>';
     print '<meta http-equiv="refresh" content="5;url=/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Import&amp;method=configure">' if $busy;
-    print '<style>body{font:17px system-ui;max-width:760px;margin:60px auto;padding:20px;line-height:1.6}button{padding:12px 20px;font:inherit}</style></head><body><h1>Import Koha</h1>';
+    print '<style>body{font:17px system-ui;max-width:760px;margin:60px auto;padding:20px;line-height:1.6}button{padding:12px 20px;font:inherit}.tip{margin:24px 0;padding:14px 20px;border-left:4px solid #b7791f;background:#fff8e6}.tip p{margin:8px 0 0}</style></head><body><h1>Import Koha</h1>';
     print '<p>Choose the ZIP from Koha Bridge Export. A verified recovery backup is created first. Import then replaces the existing library dataset with the ZIP data, adapting it to this Koha version. Destination table definitions and hosting settings are preserved; source library, authentication and mail settings are transposed where supported.</p>';
     print '<p role="alert">'.escape($error).'</p>' if $error;
     if ($busy) {
@@ -184,6 +184,7 @@ sub configure {
                 print '<p>The previous importer merged records and retained old destination data. Replace the library from the saved ZIP to remove that old dataset. A verified recovery backup is created before replacement.</p><form method="post" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Import"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-replace-saved"><input type="hidden" name="csrf_token" value="'.escape($token).'"><button>Replace library from saved ZIP</button></form>';
             }
         }
+        print '<aside class="tip"><strong>Tip: is this site behind Cloudflare or another web firewall?</strong><p>Before you import, turn off its WAF and rate limiting rules for this site. They can block the upload or interrupt the progress page.</p><p>Cloudflare also rejects uploads over 100 MB on Free and Pro plans, or 200 MB on Business, even with those rules off. For a larger ZIP, switch this site\'s DNS record to "DNS only" during the import. That exposes the server\'s IP address, and the server needs its own valid HTTPS certificate.</p><p>Turn everything back on when the import finishes.</p></aside>';
         print '<form method="post" enctype="multipart/form-data" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Import"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-import"><input type="hidden" name="csrf_token" value="'.escape($token).'"><p><label>Export ZIP <input type="file" name="archive" accept=".zip,application/zip" required></label></p><button>Import ZIP</button></form>';
     }
     print q{<script>document.querySelectorAll('form').forEach(function(form){var op=form.querySelector('input[name="op"]');if(op&&/^cud-(?:import|replace-saved)$/.test(op.value)){form.addEventListener('submit',function(){window.open('/bridgestatus.html','_blank','noopener');});}});</script>};

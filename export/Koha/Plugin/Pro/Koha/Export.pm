@@ -4,10 +4,10 @@ use warnings;
 use base qw(Koha::Plugins::Base);
 use Fcntl qw(:DEFAULT);
 use Koha::Plugin::Pro::Koha::Export::Store;
-our $VERSION = '0.3.13';
+our $VERSION = '0.3.14';
 our $metadata = {name=>'Koha Bridge Export', author=>'koha.pro',
     description=>'One-time read-only export of official Koha tables to a downloadable ZIP.',
-    date_authored=>'2026-11-15', date_updated=>'2026-11-16',
+    date_authored=>'2026-11-15', date_updated=>'2026-12-26',
     minimum_version=>'3.18.00.000', version=>$VERSION};
 sub new {
     my ($class, $args) = @_; $args ||= {}; $args->{metadata} = $metadata;
