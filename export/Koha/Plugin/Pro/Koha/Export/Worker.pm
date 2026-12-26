@@ -57,7 +57,7 @@ sub run {
         my %connection = (user=>C4::Context->config('user'), password=>C4::Context->config('pass'),
             host=>C4::Context->config('hostname')//'localhost', port=>C4::Context->config('port'));
         $job->{phase}='capturing_source_configuration';$job->{updated_at}=time;$store->save($job);
-        my $capsule=Koha::Plugin::Pro::Koha::Export::ConfigCapsule->capture($db);
+        my $capsule=Koha::Plugin::Pro::Koha::Export::ConfigCapsule->capture($db,$job->{items});
         $job->{phase}='capturing_database';$job->{updated_at}=time;$store->save($job);
         Koha::Plugin::Pro::Koha::Export::Capture->capture($store, $job, $db, \%connection,runtime=>$capsule);
         $db->disconnect;

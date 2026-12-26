@@ -33,6 +33,29 @@ sub root {
     require Koha::Plugin::Pro::Koha::Export::Environment;
     return Koha::Plugin::Pro::Koha::Export::Environment->root('export');
 }
+sub item_labels {
+    my ($job)=@_;
+    require Koha::Plugin::Pro::Koha::Export::ConfigCapsule;
+    my $labels=Koha::Plugin::Pro::Koha::Export::ConfigCapsule->optional_labels;
+    return join(', ',map {$labels->{$_}} grep {$labels->{$_}} @{$job->{items}});
+}
+sub export_form {
+    my ($token,$button)=@_;
+    require Koha::Plugin::Pro::Koha::Export::ConfigCapsule;
+    my %states=(on=>'Set on this server',off=>'Filled in, but turned off',default=>'Koha default',none=>'Not set on this server');
+    my $rows='';
+    for my $item (@{Koha::Plugin::Pro::Koha::Export::ConfigCapsule->optional_items}) {
+        my ($key,$state)=@{$item}{qw(key state)};
+        next if $key eq 'cas' && $state eq 'none';
+        my $detail=$state ne 'none' && defined($item->{detail}) ? ': '.escape($item->{detail}) : '';
+        $rows.='<li><label><input type="checkbox" name="item" value="'.$key.'"'
+            .($state eq 'on' ? ' checked' : $state eq 'none' ? ' disabled' : '').'> <strong>'.escape($item->{label})
+            .'</strong></label> <span class="state '.$state.'">'.($key eq 'template_images' && $state eq 'on' ? 'Found on this server' : $states{$state}).$detail.'</span></li>';
+    }
+    return '<form method="post" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Export"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-create"><input type="hidden" name="csrf_token" value="'.escape($token).'"><input type="hidden" name="choose_items" value="1">'
+        .'<fieldset><legend>Optional items to bring across</legend><p>Library data and the settings kept in Koha\'s database are always included. Tick what else the ZIP should carry.</p><ul>'.$rows.'</ul>'
+        .'<p>Apart from template images, these are kept in this server\'s <code>koha-conf.xml</code> file. The import prepares them, and the optional Koha Bridge server files apply them on the new server. Without the server files, set them there by hand. Template images also need the server files to show.</p></fieldset><button>'.$button.'</button></form>';
+}
 sub configure {
     my ($self) = @_;
     require CGI; require C4::Context;
@@ -77,6 +100,12 @@ sub configure {
                 require Koha::Plugin::Pro::Koha::Export::Capture;
                 Koha::Plugin::Pro::Koha::Export::Capture->executable;
                 $job = {id=>Koha::Plugin::Pro::Koha::Export::Store::id(), state=>'queued', updated_at=>time};
+                if ($cgi->param('choose_items')) {
+                    require Koha::Plugin::Pro::Koha::Export::ConfigCapsule;
+                    my $known = Koha::Plugin::Pro::Koha::Export::ConfigCapsule->optional_labels;
+                    my @ticked = $cgi->can('multi_param') ? $cgi->multi_param('item') : $cgi->param('item');
+                    $job->{items} = [grep {$known->{$_}} @ticked];
+                }
                 $store->save($job);
                 Koha::Plugin::Pro::Koha::Export::Worker->launch($store->{root});
             }
@@ -97,16 +126,17 @@ sub configure {
     my $busy = $job && $job->{state} =~ /\A(?:queued|running)\z/;
     print '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Koha export</title>';
     print '<meta http-equiv="refresh" content="5;url=/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Export&amp;method=configure">' if $busy;
-    print '<style>body{font:17px system-ui;max-width:760px;margin:60px auto;padding:20px;line-height:1.6}button,.button{padding:12px 20px;font:inherit}code{overflow-wrap:anywhere}</style></head><body><h1>Export Koha</h1>';
-    print '<p>Create one ZIP containing all official Koha tables and the source configuration, including credentials and required configuration keys. Keep the ZIP private. Source data and configuration are read only. Uploaded documents and other library assets are separate.</p>';
+    print '<style>body{font:17px system-ui;max-width:760px;margin:60px auto;padding:20px;line-height:1.6}button,.button{padding:12px 20px;font:inherit}code{overflow-wrap:anywhere}fieldset{margin:24px 0;padding:8px 20px;border:1px solid #c4d6eb;border-radius:8px}legend{font-weight:700;padding:0 6px}fieldset ul{list-style:none;padding:0}fieldset li{margin:10px 0}.state{margin-left:6px;padding:2px 10px;border-radius:12px;font-size:.85em;background:#eef1f5;color:#4d5b6b}.state.on{background:#e0f2ea;color:#1d5f45}</style></head><body><h1>Export Koha</h1>';
+    print '<p>Create one ZIP containing all official Koha tables and the source configuration, including the database password and encryption keys. Keep the ZIP private. Source data and configuration are read only. Uploaded documents and other library assets are separate.</p>';
     print '<p role="alert">'.escape($error).'</p>' if $error;
     if ($busy) {
         print '<p role="status">Creating your export. You can leave this page and return later.</p><p>SQL read: '.escape($job->{sql_bytes}//0).' bytes.</p>';
     } elsif ($job && $job->{state} eq 'completed') {
         print '<p>Your export is ready. '.escape($job->{table_count}).' tables; '.escape($job->{archive_bytes}).' bytes.</p>';
+        print '<p>Optional items included: '.escape(item_labels($job)||'none').'.</p>' if $job->{items};
         print '<p>Some tables use nontransactional storage. Their live contents were read without adding table locks, so concurrent changes may be reflected at different times. This is recorded in the ZIP for destination review.</p>' if @{$job->{nontransactional_tables}||[]};
         print '<p><a class="button" href="/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Export&amp;method=configure&amp;op=download">Download ZIP</a></p><p>SHA-256: <code>'.escape($job->{archive_sha256}).'</code></p>';
-        print '<form method="post" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Export"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-create"><input type="hidden" name="csrf_token" value="'.escape($token).'"><button>Create fresh export</button></form>';
+        print export_form($token,'Create fresh export');
     } else {
         if ($job) {
             print '<p>Previous export did not complete: '.escape($job->{error})
@@ -123,7 +153,7 @@ sub configure {
             $release ||= $job;
             print '<p>This server reports Koha database version <strong>'.escape($release->{koha_database_version}//'unknown').'</strong>. Its official table reference is not bundled with this exporter. Supported release families: '.escape(join(', ',@{$release->{supported_families}||[]})).'. The exporter must be updated with the matching official reference before retrying.</p>';
         }
-        print '<form method="post" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Export"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-create"><input type="hidden" name="csrf_token" value="'.escape($token).'"><button>Create export</button></form>';
+        print export_form($token,'Create export');
     }
     print '</body></html>';
 }

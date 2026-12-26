@@ -15,6 +15,17 @@ my @FIELDS=qw(encryption_key api_secret_passphrase timezone useldapserver ldapse
     pluginsdir upload_path tmp_path tls key cert ca memcached_servers memcached_namespace
     message_broker zebra_bib_index_mode zebra_auth_index_mode smtp_server smtp_user
     smtp_pass smtp_port smtp_ssl smtp_timeout smtp_debug);
+# Items a person can leave out of an export, with their koha-conf.xml settings.
+my @OPTIONAL=(
+    {key=>'timezone',label=>'Time zone',fields=>[qw(timezone)]},
+    {key=>'ldap',label=>'LDAP login',fields=>[qw(useldapserver ldapserver)]},
+    {key=>'shibboleth',label=>'Shibboleth login',fields=>[qw(useshibboleth shibboleth)]},
+    {key=>'cas',label=>'CAS login settings from koha-conf.xml',fields=>[qw(usecas casServerUrl casLogout cas)]},
+    {key=>'smtp',label=>'Default mail server',
+        fields=>[qw(smtp_server smtp_user smtp_pass smtp_port smtp_ssl smtp_timeout smtp_debug)]},
+    {key=>'template_images',label=>'Template images',fields=>[]},
+);
+my $IMAGE=qr/\.(?:gif|png|jpe?g|jpe|jfif|svg|webp|ico|bmp|apng|avif|jxl|tiff?)\z/i;
 sub fail {die "Koha import: $_[0]\n"}
 sub bytes {
     my ($path,$limit)=@_;
@@ -31,13 +42,73 @@ sub plain {
     return [map {plain($_,$depth+1)} @$value] if ref($value) eq 'ARRAY';
     fail('unsupported_configuration_structure');
 }
-sub template_images {
+sub optional_labels {return {map {$_->{key}=>$_->{label}} @OPTIONAL}}
+sub setting {
+    my ($name,$part)=@_;
+    my $value=eval {C4::Context->config($name)};
+    $value=ref($value) eq 'HASH' ? $value->{$part} : undef if defined $part;
+    # An empty XML element is read as an empty hash.
+    return defined($value) && !ref($value) && $value =~ /\S/ ? $value : undef;
+}
+# Report whether each optional item is set on this server. The state is on, off
+# (filled in but turned off), default or none. The detail never holds a secret.
+sub optional_items {
     my ($class)=@_;
     require C4::Context;
-    my @roots=(
+    my %found;
+    my $zone=setting('timezone');
+    $found{timezone}=defined($zone) ? ['on',$zone] : ['none'];
+    for my $login (['ldap','useldapserver','ldapserver','hostname'],['shibboleth','useshibboleth','shibboleth']) {
+        my ($key,$switch,$block,$part)=@$login;
+        my $details=eval {C4::Context->config($block)};
+        $found{$key}=[setting($switch) ? 'on' : ref($details) eq 'HASH' && %$details ? 'off' : 'none',
+            defined($part) ? setting($block,$part) : undef];
+    }
+    $found{cas}=[setting('usecas') ? 'on' : (grep {defined setting($_)} qw(casServerUrl casLogout)) ? 'off' : 'none',
+        setting('casServerUrl')];
+    my $host=setting('smtp_server','host');
+    my $legacy=grep {defined setting($_)} qw(smtp_server smtp_user);
+    my $own=$legacy || defined(setting('smtp_server','user_name'))
+        || (defined($host) && $host !~ /\A(?:localhost|127\.0\.0\.1|::1)\z/i);
+    $found{smtp}=[$own ? 'on' : defined($host) ? 'default' : 'none',$host//setting('smtp_server')];
+    my $images=0;
+    for my $root (image_roots()) {
+        my ($prefix,$base,@parts)=@$root;
+        next unless defined($base) && !ref($base) && File::Spec->file_name_is_absolute($base);
+        my $dir=File::Spec->catdir($base,@parts);next unless -d $dir;
+        eval {find({no_chdir=>1,wanted=>sub {++$images if /$IMAGE/ && !-l $_ && -f _}},$dir)};
+    }
+    $found{template_images}=$images ? ['on',"$images files"] : ['none'];
+    return [map {{key=>$_->{key},label=>$_->{label},state=>$found{$_->{key}}[0],detail=>$found{$_->{key}}[1]}} @OPTIONAL];
+}
+# Remove unselected settings, so that their passwords never enter the ZIP.
+sub without_fields {
+    my ($xml,@fields)=@_;
+    return $xml unless @fields;
+    require XML::LibXML;
+    my $names=join('|',@fields);
+    my $selected=eval {
+        my $document=XML::LibXML->new(no_network=>1,expand_entities=>0,load_ext_dtd=>0)->load_xml(string=>$xml);
+        my ($config)=$document->findnodes('/yazgfs/config') or die;
+        my @remove=((map {$config->findnodes('./'.$_)} @fields),
+            grep {$_->data =~ /<\s*(?:$names)\b/} $document->findnodes('//comment()'));
+        return $xml unless @remove;
+        $_->unbindNode for @remove;
+        $document->toString(0);
+    };
+    fail('configuration_selection_failed') unless defined $selected;
+    return $selected;
+}
+sub image_roots {
+    require C4::Context;
+    return (
         ['intranet-tmpl/prog/img',C4::Context->config('intrahtdocs'),'prog','img'],
         ['opac-tmpl/bootstrap/images',C4::Context->config('opachtdocs'),'bootstrap','images'],
     );
+}
+sub template_images {
+    my ($class)=@_;
+    my @roots=image_roots();
     my (@assets,@skipped);my ($total,$bytes)=(0,0);
     # Keep the metadata capsule bounded in memory on older Koha hosts. A skipped
     # oversized asset is reported; it must never prevent the database export.
@@ -59,7 +130,7 @@ sub template_images {
             my $rel=File::Spec->abs2rel($path,$dir);$rel =~ s{\\}{/}g;
             return unless $rel =~ /\A[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\z/
                 && !grep {$_ eq '.' || $_ eq '..'} split m{/},$rel;
-            return unless $rel =~ /\.(?:gif|png|jpe?g|jpe|jfif|svg|webp|ico|bmp|apng|avif|jxl|tiff?)\z/i;
+            return unless $rel =~ $IMAGE;
             my $name="$prefix/$rel";
             if (@assets >= $max_files) {push @skipped,{path=>$name,reason=>'source_image_count_limit'};return}
             my $size=-s $path;
@@ -87,21 +158,28 @@ sub template_images {
     return (\@assets,\@skipped,{captured=>scalar(@assets),skipped=>scalar(@skipped),bytes=>$bytes});
 }
 sub capture {
-    my ($class,$db)=@_;
+    my ($class,$db,$items)=@_;    # Without a list of item keys, capture them all.
     require C4::Context;
     my $path=Koha::Plugin::Pro::Koha::Import::Environment->configuration;
-    my $xml=bytes($path,4*1024*1024);
+    my $original=bytes($path,4*1024*1024);
+    my %chosen=map {$_=>1} $items ? @$items : map {$_->{key}} @OPTIONAL;
+    my @omitted=map {@{$_->{fields}}} grep {!$chosen{$_->{key}}} @OPTIONAL;
+    my $xml=without_fields($original,@omitted);
     my %effective=map {$_=>plain(C4::Context->config($_))} @FIELDS;
-    if (!defined($effective{timezone}) || $effective{timezone} eq 'local') {
+    delete @effective{@omitted};
+    if ($chosen{timezone} && (!defined($effective{timezone}) || $effective{timezone} eq 'local')) {
         my $zone=eval {C4::Context->tz->name};$effective{timezone}=$zone if defined($zone) && $zone ne 'local';
     }
     my ($database)=$db->selectrow_array('SELECT DATABASE()');
     my ($version)=$db->selectrow_array(q{SELECT value FROM systempreferences WHERE variable='Version'});
     my ($template_images,$skipped_images,$image_summary);
-    my $image_scan=eval {($template_images,$skipped_images,$image_summary)=$class->template_images;1};
+    my $image_scan=!$chosen{template_images} || eval {($template_images,$skipped_images,$image_summary)=$class->template_images;1};
     unless ($image_scan) {
         $template_images=[];$skipped_images=[{reason=>'source_template_scan_failed'}];
         $image_summary={captured=>0,skipped=>1,bytes=>0};
+    }
+    unless ($chosen{template_images}) {
+        $template_images=[];$skipped_images=[];$image_summary={captured=>0,skipped=>0,bytes=>0};
     }
     my (%paths,@assets);
     my $walk;
@@ -122,11 +200,12 @@ sub capture {
         captured_at=>strftime('%Y-%m-%dT%H:%M:%SZ',gmtime),source_config_path=>$path,
         source_config_sha256=>sha256_hex($xml),effective_config=>\%effective,referenced_files=>\@assets,
         template_images=>$template_images,skipped_template_images=>$skipped_images,
+        optional_items=>[map {{key=>$_->{key},included=>$chosen{$_->{key}} ? 1 : 0}} @OPTIONAL],
         template_image_summary=>$image_summary,plugin_inventory=>$plugins};
     my $encoded=Koha::Plugin::Pro::Koha::Import::Store::json($runtime);
     fail('configuration_capsule_too_large') if length($encoded)>192*1024*1024;
     return {config_xml=>$xml,runtime_json=>$encoded,
-        source_path=>$path,source_sha256=>sha256_hex($xml),template_images=>$template_images};
+        source_path=>$path,source_sha256=>sha256_hex($original),template_images=>$template_images};
 }
 sub unchanged {
     my ($class,$capsule)=@_;

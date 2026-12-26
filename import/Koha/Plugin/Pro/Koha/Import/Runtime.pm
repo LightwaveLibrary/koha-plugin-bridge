@@ -32,7 +32,16 @@ sub new {
     if (-e "$store->{root}/$id.source-runtime.json") {
         $self->{profile}=Koha::Plugin::Pro::Koha::Import::Archive::read_json($store,"$id.source-runtime.json",192*1024**2);
         $self->{source_key}=$self->{profile}{effective_config}{encryption_key};
-        $engine->log_line('SOURCE CONFIGURATION: complete koha-conf.xml, effective settings and referenced key/certificate material retained privately; database credentials and hosting paths are not copied over the destination.');
+        $engine->log_line('SOURCE CONFIGURATION: koha-conf.xml, effective settings and referenced key/certificate material retained privately; database credentials and hosting paths are not copied over the destination.');
+        my $items=$self->{profile}{optional_items};
+        if (ref($items) eq 'ARRAY') {
+            require Koha::Plugin::Pro::Koha::Import::ConfigCapsule;
+            my $labels=Koha::Plugin::Pro::Koha::Import::ConfigCapsule->optional_labels;
+            for my $item (grep {ref($_) eq 'HASH' && $labels->{$_->{key}//''}} @$items) {
+                $engine->log_line("OPTIONAL ITEM $labels->{$item->{key}}: ".($item->{included}
+                    ? 'selected for the export' : 'not selected for the export; this server keeps its own'));
+            }
+        }
     } else {
         $engine->log_line('REVIEW: this older ZIP has no source configuration capsule. Library data can be replaced; source-key-dependent credentials may require a fresh export.');
     }
@@ -241,7 +250,7 @@ sub configuration_proposal {
             $dc->appendChild($_) for @copies;
             push @changed,$name;
         }
-        unless (@changed) {$engine->log_line('CONFIGURATION: source library/authentication XML settings already match; destination hosting identity retained');return 1}
+        unless (@changed) {$engine->log_line('CONFIGURATION: source library/authentication XML settings already match or were not exported; destination hosting identity retained');return 1}
         my $prepared=$dst->toString(0);
         my $output=$store->open_private("$id.destination-config.proposed.xml",O_WRONLY|O_CREAT|O_EXCL);
         print {$output} $prepared or fail('configuration_proposal_write_failed');close($output) or fail('configuration_proposal_write_failed');

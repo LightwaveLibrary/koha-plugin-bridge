@@ -63,17 +63,18 @@ flowchart LR
 > Settings kept in Koha's database come across with the import: system
 > preferences, CAS, OpenID Connect and OAuth providers, and mail servers added in
 > Koha's administration pages. A few are kept in the server's `koha-conf.xml` file
-> instead: LDAP, Shibboleth, the time zone and the default mail server. If the old
-> server used those, set them by hand or use the
-> [server files](#server-files-optional).
+> instead: LDAP, Shibboleth, the time zone and the default mail server. Tick those
+> on the export page, and the [server files](#server-files-optional) apply them on
+> the new server. Without the server files, set them by hand.
 > The search index rebuilds itself on Zebra; other search engines need their own
 > rebuild after the import.
 
 You need plugins enabled in Koha and a superlibrarian account on both servers.
 
 1. Download both `.kpz` files from the [latest release](https://github.com/LightwaveLibrary/koha-plugin-bridge/releases/latest).
-2. Install the export plugin on the old server. Open it, choose **Create
-   export**, and download the ZIP.
+2. Install the export plugin on the old server. Open it, tick the optional items
+   to bring across, choose **Create export**, and download the ZIP. The page shows
+   which items are set on that server. The ZIP leaves out anything you don't tick.
 3. Install the import plugin on the new server. Open it, select the ZIP, and
    click **Import ZIP**.
 4. When it finishes, download the import report and the existing database backup.
