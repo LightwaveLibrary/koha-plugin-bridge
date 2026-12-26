@@ -55,7 +55,17 @@ flowchart LR
 
 ## Use it
 
-Both plugins need a superlibrarian account.
+> [!NOTE]
+> **You can run everything from the plugins' own pages in Koha.** Creating and
+> downloading the export, importing it, and downloading the report and backup all
+> happen in the browser. Shell commands are optional.
+>
+> Without them, the old server's time zone, login and mail settings aren't
+> copied, so set any you need by hand. See [Server files](#server-files-optional).
+> The search index rebuilds itself on Zebra; other search engines need their own
+> rebuild after the import.
+
+You need plugins enabled in Koha and a superlibrarian account on both servers.
 
 1. Download both `.kpz` files from the [latest release](https://github.com/LightwaveLibrary/koha-plugin-bridge/releases/latest).
 2. Install the export plugin on the old server. Open it, choose **Create
@@ -101,6 +111,8 @@ refuses a proposal that touches anything else, and saves the previous
 `koha-conf.xml` in `/var/lib/koha-bridge`.
 
 ## Build and release
+
+This section is for developers. You don't need it to use the plugins.
 
     tests/run.sh    # check and test
     ./build.sh      # write the release files to dist/
