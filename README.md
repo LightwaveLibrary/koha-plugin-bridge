@@ -8,15 +8,15 @@
 A clearer path from the Koha you have to the Koha you're ready for.</p>
 
 <p align="center">
-  <a href="https://github.com/LightwaveLibrary/koha-bridge/releases/latest"><img src="https://img.shields.io/github/v/release/LightwaveLibrary/koha-bridge?style=for-the-badge&label=release&labelColor=002f65&color=268563" alt="Latest release"></a>
-  <a href="https://github.com/LightwaveLibrary/koha-bridge/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/LightwaveLibrary/koha-bridge/release.yml?branch=main&style=for-the-badge&label=build&labelColor=002f65" alt="Build status"></a>
+  <a href="https://github.com/LightwaveLibrary/koha-plugin-bridge/releases/latest"><img src="https://img.shields.io/github/v/release/LightwaveLibrary/koha-plugin-bridge?style=for-the-badge&label=release&labelColor=002f65&color=268563" alt="Latest release"></a>
+  <a href="https://github.com/LightwaveLibrary/koha-plugin-bridge/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/LightwaveLibrary/koha-plugin-bridge/release.yml?branch=main&style=for-the-badge&label=build&labelColor=002f65" alt="Build status"></a>
   <img src="https://img.shields.io/badge/Koha-3.18_to_26.05-23a5e6?style=for-the-badge&labelColor=002f65" alt="Koha 3.18 to 26.05">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL_v3-07448f?style=for-the-badge&labelColor=002f65" alt="License: GPL v3"></a>
   <a href="https://koha.pro/bridge/"><img src="https://img.shields.io/badge/koha.pro-bridge-7ec9ff?style=for-the-badge&labelColor=002f65" alt="koha.pro/bridge"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/LightwaveLibrary/koha-bridge/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/LightwaveLibrary/koha-plugin-bridge/releases/latest"><strong>Download</strong></a> ·
   <a href="https://koha.pro/bridge/instructions.html"><strong>Instructions</strong></a> ·
   <a href="#use-it"><strong>Use it</strong></a> ·
   <a href="#build-and-release"><strong>Build and release</strong></a>
@@ -57,7 +57,7 @@ flowchart LR
 
 Both plugins need a superlibrarian account.
 
-1. Download both `.kpz` files from the [latest release](https://github.com/LightwaveLibrary/koha-bridge/releases/latest).
+1. Download both `.kpz` files from the [latest release](https://github.com/LightwaveLibrary/koha-plugin-bridge/releases/latest).
 2. Install the export plugin on the old server. Open it, choose **Create
    export**, and download the ZIP.
 3. Install the import plugin on the new server. Open it, select the ZIP, and
