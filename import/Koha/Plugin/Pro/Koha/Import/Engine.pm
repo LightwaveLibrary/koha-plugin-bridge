@@ -677,7 +677,7 @@ sub run {
             }
         };
         my $partial=$self->{any_committed} && !$committed;
-        eval { $self->log_line($committed ? 'COMMITTED: all table transactions and final verification completed.' : $partial ? 'PARTIAL: failure occurred after one or more table commits. Previously committed tables remain; restore the verified existing database backup before retrying.' : $committing ? 'REVIEW: commit acknowledgement was lost. Do not repeat this archive until its destination outcome has been checked.' : "FAILED: $reason. The active transaction was rolled back.") };
+        eval { $self->log_line($committed ? 'COMMITTED: all table transactions and final verification completed.' : $partial ? 'PARTIAL: failure occurred after one or more table commits. Previously committed tables remain. Download the recovery backup, then run the import again. It starts from scratch, so you only need to restore the backup if you want the old data back or cannot log in. If the ZIP is refused, make a new export.' : $committing ? 'REVIEW: commit acknowledgement was lost. Do not repeat this archive until its destination outcome has been checked.' : "FAILED: $reason. The active transaction was rolled back.") };
         $job->{state}=$committed ? 'completed' : 'failed'; $job->{error}=$committed ? 'report_finalization_failed' : $committing ? 'commit_outcome_unknown' : $reason;
         $job->{updated_at}=time; $store->save($job);
         $self->publish_public_status;

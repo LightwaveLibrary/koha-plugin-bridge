@@ -44,8 +44,10 @@ flowchart LR
 | **Koha Bridge Import** | The new server | Makes a verified backup, **replaces the library data** with the ZIP's data, and adapts it to the new Koha version. |
 
 > [!CAUTION]
-> The import clears the existing library data first, then commits table by table.
-> If it stops partway, restore the backup before you try again.
+> The import replaces all existing library data. Download the recovery backup if
+> it stops partway, then run the import again. It starts from scratch, so you
+> only need to restore the backup if you want the old data back or can't log in.
+> If the ZIP is refused, make a new export.
 
 > [!WARNING]
 > An export ZIP contains library data, passwords and encryption keys. Keep it
