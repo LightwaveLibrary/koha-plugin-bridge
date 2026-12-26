@@ -1,0 +1,9 @@
+# Built plugin packages
+/dist/
+
+# Koha exports and backups hold patron data, passwords and encryption keys.
+*.zip
+*.kpz
+*.sql
+source-koha-conf.xml
+source-runtime.json
