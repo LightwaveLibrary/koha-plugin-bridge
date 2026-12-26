@@ -60,8 +60,12 @@ flowchart LR
 > downloading the export, importing it, and downloading the report and backup all
 > happen in the browser. Shell commands are optional.
 >
-> Without them, the old server's time zone, login and mail settings aren't
-> copied, so set any you need by hand. See [Server files](#server-files-optional).
+> Settings kept in Koha's database come across with the import: system
+> preferences, CAS, OpenID Connect and OAuth providers, and mail servers added in
+> Koha's administration pages. A few are kept in the server's `koha-conf.xml` file
+> instead: LDAP, Shibboleth, the time zone and the default mail server. If the old
+> server used those, set them by hand or use the
+> [server files](#server-files-optional).
 > The search index rebuilds itself on Zebra; other search engines need their own
 > rebuild after the import.
 
@@ -87,8 +91,10 @@ You need plugins enabled in Koha and a superlibrarian account on both servers.
 ## Server files (optional)
 
 Without these, library data still imports, but three things don't happen on
-their own: the old server's time zone, login and mail settings aren't applied,
-the public progress page doesn't load, and imported template images don't show.
+their own: settings from the old server's `koha-conf.xml` (LDAP, Shibboleth, time
+zone and default mail server) aren't applied, the public progress page doesn't
+load, and imported template images don't show. Settings kept in Koha's database
+come across either way.
 
 They're for Koha servers installed from the Debian packages. Unpack
 `koha-bridge-server-VERSION.tar.gz` on the new server before you import, then run
@@ -106,7 +112,7 @@ If an import has already prepared settings, you can check and apply them yoursel
     sudo ./apply_koha_bridge_configuration.py --check INSTANCE
     sudo ./apply_koha_bridge_configuration.py INSTANCE
 
-The helper changes only time zone, LDAP, CAS, Shibboleth and mail settings. It
+The helper changes only the time zone, LDAP, CAS, Shibboleth and mail entries. It
 refuses a proposal that touches anything else, and saves the previous
 `koha-conf.xml` in `/var/lib/koha-bridge`.
 
