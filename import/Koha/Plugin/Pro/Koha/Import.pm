@@ -9,7 +9,7 @@ use File::Spec;
 use File::Basename qw(basename);
 use Koha::Plugin::Pro::Koha::Import::Store;
 use Koha::Plugin::Pro::Koha::Import::Translation;
-our $VERSION = '0.3.14';
+our $VERSION = '0.3.15';
 our $metadata = {name=>'Koha Bridge Import', author=>'koha.pro',
     description=>'Replace the existing library dataset from an export ZIP, with verified recovery backup and automatic version adaptations.',
     date_authored=>'2026-11-15', date_updated=>'2026-12-26', minimum_version=>'3.18.00.000', version=>$VERSION};
