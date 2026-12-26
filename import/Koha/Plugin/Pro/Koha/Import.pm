@@ -8,6 +8,7 @@ use File::Path qw(remove_tree);
 use File::Spec;
 use File::Basename qw(basename);
 use Koha::Plugin::Pro::Koha::Import::Store;
+use Koha::Plugin::Pro::Koha::Import::Translation;
 our $VERSION = '0.3.14';
 our $metadata = {name=>'Koha Bridge Import', author=>'koha.pro',
     description=>'Replace the existing library dataset from an export ZIP, with verified recovery backup and automatic version adaptations.',
@@ -52,7 +53,7 @@ sub uninstall {
     return 1;
 }
 sub tool { shift->configure(@_) }
-sub escape { my ($s)=@_; $s//=''; $s =~ s/&/&amp;/g; $s =~ s/</&lt;/g; $s =~ s/>/&gt;/g; $s =~ s/"/&quot;/g; return $s }
+sub escape { return Koha::Plugin::Pro::Koha::Import::Translation::escape(@_) }
 sub root {
     require Koha::Plugin::Pro::Koha::Import::Environment;
     return Koha::Plugin::Pro::Koha::Import::Environment->root('import');
@@ -84,9 +85,12 @@ sub configure {
     require Koha::Plugin::Pro::Koha::Import::Security;
     require Koha::Plugin::Pro::Koha::Import::Launcher;
     my $cgi=$self->{cgi}||CGI->new;
+    # The import replaces Koha's language settings, so the progress page carries its own.
+    my $asked=$cgi->param('page_language');
+    my $t=Koha::Plugin::Pro::Koha::Import::Translation->new($asked || Koha::Plugin::Pro::Koha::Import::Translation::koha_language($cgi));
     my $user=C4::Context->userenv;
     unless ((C4::Context->interface//'') eq 'intranet' && $user && (($user->{flags}//0)&1)) {
-        print $cgi->header(-type=>'text/plain', -status=>'403 Forbidden'); print 'Superlibrarian access required.'; return;
+        print $cgi->header(-type=>'text/html', -charset=>'utf-8', -status=>'403 Forbidden'); print $t->html('superlibrarian'); return;
     }
     my ($store,$job,$error);
     eval {
@@ -101,16 +105,16 @@ sub configure {
             }
         }
         1;
-    } or $error='Private import storage is unavailable or busy.';
+    } or $error='storage_unavailable';
     my $session=$cgi->cookie('CGISESSID');
     my $tokens=eval {Koha::Plugin::Pro::Koha::Import::Security->new($store)};
     my $token=eval {$session && $tokens ? $tokens->generate_csrf({session_id=>$session}) : ''} // '';
-    $error ||= 'Session security is unavailable. Reload the page or ask your administrator to check the plugin environment.' unless $tokens && (!$session || length($token));
+    $error ||= 'session_unavailable' unless $tokens && (!$session || length($token));
     my $op=$cgi->param('op')//'';
     if ($op eq 'cud-import' || $op eq 'cud-replace-saved') {
         unless (($cgi->request_method//'') eq 'POST' && $session &&
             $tokens && $tokens->check_csrf({session_id=>$session,token=>scalar $cgi->param('csrf_token')})) {
-            print $cgi->header(-type=>'text/plain', -status=>'403 Forbidden'); print 'Reload the page and try again.'; return;
+            print $cgi->header(-type=>'text/html', -charset=>'utf-8', -status=>'403 Forbidden'); print $t->html('reload'); return;
         }
         eval {
             die unless $store && !$error;
@@ -136,9 +140,9 @@ sub configure {
             die if $saved && $digest ne $job->{archive_sha256};
             my $queued=enqueue($store,$id,$digest,$bytes);
             if ($queued) {$job=$queued}
-            else {$error='This ZIP has already been submitted. Its original replacement and report are retained; it has not been imported again.'}
+            else {$error='already_submitted'}
             1;
-        } or $error='Import could not start. Check that you selected an export ZIP and that private storage is available.';
+        } or $error='start_failed';
     } elsif ($op eq 'backup' && !$error && $job && $job->{backup}{verified}) {
         my $b=$job->{backup};
         my $fh=eval {
@@ -149,45 +153,45 @@ sub configure {
             print $cgi->header(-type=>'application/zip',-attachment=>'koha-existing-database-backup.zip',-cache_control=>'no-store');
             binmode STDOUT;while(read($fh,my $block,1024*1024)){print $block}close $fh;return;
         }
-        $error='Recovery backup is unavailable.';
+        $error='backup_unavailable';
     } elsif ($op eq 'report' && !$error && $job) {
         my $fh=eval { $store->open_private("$job->{id}.report.txt",O_RDONLY) };
         if ($fh) {
             print $cgi->header(-type=>'text/plain', -charset=>'utf-8', -attachment=>"koha-import-$job->{id}-report.txt", -cache_control=>'no-store');
             while (read($fh,my $block,1024*1024)) { print $block } close $fh; return;
         }
-        $error='The report is not available yet.';
+        $error='report_unavailable';
     }
     print $cgi->header(-type=>'text/html', -charset=>'utf-8', -cache_control=>'no-store');
     my $busy=$job && $job->{state} =~ /\A(?:queued|running)\z/;
-    print '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Import Koha</title>';
-    print '<meta http-equiv="refresh" content="5;url=/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Import&amp;method=configure">' if $busy;
-    print '<style>body{font:17px system-ui;max-width:760px;margin:60px auto;padding:20px;line-height:1.6}button{padding:12px 20px;font:inherit}.tip{margin:24px 0;padding:14px 20px;border-left:4px solid #b7791f;background:#fff8e6}.tip p{margin:8px 0 0}</style></head><body><h1>Import Koha</h1>';
-    print '<p>Choose the ZIP from Koha Bridge Export. A verified recovery backup is created first. Import then replaces the existing library dataset with the ZIP data, adapting it to this Koha version. Destination table definitions and hosting settings are preserved; source library, authentication and mail settings are transposed where supported.</p>';
-    print '<p role="alert">'.escape($error).'</p>' if $error;
+    print '<!doctype html><html lang="'.$t->language.'"><head><meta charset="utf-8"><title>'.$t->html('title').'</title>';
+    print '<meta http-equiv="refresh" content="5;url=/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Import&amp;method=configure&amp;page_language='.$t->language.'">' if $busy;
+    print '<style>body{font:17px system-ui;max-width:760px;margin:60px auto;padding:20px;line-height:1.6}button{padding:12px 20px;font:inherit}.tip{margin:24px 0;padding:14px 20px;border-left:4px solid #b7791f;background:#fff8e6}.tip p{margin:8px 0 0}</style></head><body><h1>'.$t->html('title').'</h1>';
+    print '<p>'.$t->html('intro').'</p>';
+    print '<p role="alert">'.$t->html($error).'</p>' if $error;
     if ($busy) {
-        my %labels=(applying_session_data=>'finishing account and session data',backing_up=>'creating and verifying the recovery backup');
-        my $phase=$labels{$job->{phase}//''}//($job->{phase}//'queued');
-        print '<p role="status">Import in progress: '.escape($phase).'. You can leave this page and return later.</p><p>Rows processed: '.escape($job->{processed_rows}//0).'.</p><p>Account and session changes are applied at the end. If your login changes when the import finishes, close your browser, reopen Koha, and log in again.</p>';
+        my $phase=$job->{phase}//'queued';
+        $phase=$t->plain("phase_$phase") if $t->has("phase_$phase");
+        print '<p role="status">'.$t->html('progress',phase=>$phase).'</p><p>'.$t->html('rows',rows=>$job->{processed_rows}//0).'</p><p>'.$t->html('session_note').'</p>';
     } else {
         if ($job) {
             if ($job->{state} eq 'completed') {
-                print '<p>Import finished. Download the report for anything adapted, skipped, or needing review.</p>';
-                print '<p>Library configuration was applied. Restart destination Plack to load these XML settings before logging back in.</p>' if ($job->{configuration}{state}//'') eq 'applied_restart_required';
-                print '<p>Library configuration was prepared but could not be published automatically. The report describes the remaining administrator action.</p>' if ($job->{configuration}{state}//'') eq 'prepared';
-                print '<div role="status"><h2>Log back in before continuing</h2><p>Download your import report first. Then sign out of Koha, close all browser windows, reopen Koha, and log in again so your session uses the imported data and permissions.</p><p>If settings or pages still appear stale after logging back in, ask your server administrator to check whether the destination Plack or Apache service needs restarting.</p></div>';
+                print '<p>'.$t->html('finished').'</p>';
+                print '<p>'.$t->html('config_applied').'</p>' if ($job->{configuration}{state}//'') eq 'applied_restart_required';
+                print '<p>'.$t->html('config_prepared').'</p>' if ($job->{configuration}{state}//'') eq 'prepared';
+                print '<div role="status"><h2>'.$t->html('login_heading').'</h2><p>'.$t->html('login_text').'</p><p>'.$t->html('login_stale').'</p></div>';
             }
-            else { print '<p>Import stopped: '.escape($job->{error}//'unknown').'. See the report for details.</p>' }
-            print '<p><a href="/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Import&amp;method=configure&amp;op=report">Download import report</a></p>';
-            print '<p><a href="/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Import&amp;method=configure&amp;op=backup">Download existing database backup</a></p>' if $job->{backup}{verified};
+            else { print '<p>'.$t->html('stopped',error=>$job->{error}//$t->plain('unknown')).'</p>' }
+            print '<p><a href="/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Import&amp;method=configure&amp;op=report">'.$t->html('download_report').'</a></p>';
+            print '<p><a href="/cgi-bin/koha/plugins/run.pl?class=Koha::Plugin::Pro::Koha::Import&amp;method=configure&amp;op=backup">'.$t->html('download_backup').'</a></p>' if $job->{backup}{verified};
             if ($job->{state} eq 'completed' && ($job->{mode}//'merge') ne 'replace') {
-                print '<p>The previous importer merged records and retained old destination data. Replace the library from the saved ZIP to remove that old dataset. A verified recovery backup is created before replacement.</p><form method="post" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Import"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-replace-saved"><input type="hidden" name="csrf_token" value="'.escape($token).'"><button>Replace library from saved ZIP</button></form>';
+                print '<p>'.$t->html('merge_note').'</p><form method="post" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Import"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-replace-saved"><input type="hidden" name="csrf_token" value="'.escape($token).'"><button>'.$t->html('replace_saved').'</button></form>';
             }
         }
-        print '<aside class="tip"><strong>Tip: is this site behind Cloudflare or another web firewall?</strong><p>Before you import, turn off its WAF and rate limiting rules for this site. They can block the upload or interrupt the progress page.</p><p>Cloudflare also rejects uploads over 100 MB on Free and Pro plans, or 200 MB on Business, even with those rules off. For a larger ZIP, switch this site\'s DNS record to "DNS only" during the import. That exposes the server\'s IP address, and the server needs its own valid HTTPS certificate.</p><p>Turn everything back on when the import finishes.</p></aside>';
-        print '<form method="post" enctype="multipart/form-data" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Import"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-import"><input type="hidden" name="csrf_token" value="'.escape($token).'"><p><label>Export ZIP <input type="file" name="archive" accept=".zip,application/zip" required></label></p><button>Import ZIP</button></form>';
+        print '<aside class="tip"><strong>'.$t->html('tip_title').'</strong><p>'.$t->html('tip_rules').'</p><p>'.$t->html('tip_size').'</p><p>'.$t->html('tip_after').'</p></aside>';
+        print '<form method="post" enctype="multipart/form-data" action="/cgi-bin/koha/plugins/run.pl"><input type="hidden" name="class" value="Koha::Plugin::Pro::Koha::Import"><input type="hidden" name="method" value="configure"><input type="hidden" name="op" value="cud-import"><input type="hidden" name="csrf_token" value="'.escape($token).'"><p><label>'.$t->html('export_zip').' <input type="file" name="archive" accept=".zip,application/zip" required></label></p><button>'.$t->html('import_zip').'</button></form>';
     }
-    print q{<script>document.querySelectorAll('form').forEach(function(form){var op=form.querySelector('input[name="op"]');if(op&&/^cud-(?:import|replace-saved)$/.test(op.value)){form.addEventListener('submit',function(){window.open('/bridgestatus.html','_blank','noopener');});}});</script>};
+    print q{<script>document.querySelectorAll('form').forEach(function(form){var op=form.querySelector('input[name="op"]');if(op&&/^cud-(?:import|replace-saved)$/.test(op.value)){form.addEventListener('submit',function(){window.open('/bridgestatus.html?language='+document.documentElement.lang,'_blank','noopener');});}});</script>};
     print '</body></html>';
 }
 1;

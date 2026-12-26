@@ -1,6 +1,7 @@
 #!/bin/sh
 # Check that every module compiles, then run the tests.
-# Needs Perl with CGI, XML::LibXML and DBI, and Python 3.
+# Needs Perl with CGI, XML::LibXML and DBI, and Python 3. Template Toolkit is
+# optional: it checks that the language files are valid Koha translation files.
 set -eu
 cd "$(dirname "$0")/.."
 for part in export import; do

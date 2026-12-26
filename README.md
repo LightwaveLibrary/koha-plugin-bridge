@@ -11,6 +11,7 @@ A clearer path from the Koha you have to the Koha you're ready for.</p>
   <a href="https://github.com/LightwaveLibrary/koha-plugin-bridge/releases/latest"><img src="https://img.shields.io/github/v/release/LightwaveLibrary/koha-plugin-bridge?style=for-the-badge&label=release&labelColor=002f65&color=268563" alt="Latest release"></a>
   <a href="https://github.com/LightwaveLibrary/koha-plugin-bridge/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/LightwaveLibrary/koha-plugin-bridge/release.yml?branch=main&event=push&style=for-the-badge&label=build&labelColor=002f65" alt="Build status"></a>
   <img src="https://img.shields.io/badge/Koha-3.18_to_26.05-23a5e6?style=for-the-badge&labelColor=002f65" alt="Koha 3.18 to 26.05">
+  <a href="#languages"><img src="https://img.shields.io/badge/languages-en_%C2%B7_es_%C2%B7_fr_%C2%B7_cy_%C2%B7_gd_%C2%B7_ga-268563?style=for-the-badge&labelColor=002f65" alt="Languages: English, Spanish, French, Welsh, Scottish Gaelic and Irish"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL_v3-07448f?style=for-the-badge&labelColor=002f65" alt="License: GPL v3"></a>
   <a href="https://koha.pro/bridge/"><img src="https://img.shields.io/badge/koha.pro-bridge-7ec9ff?style=for-the-badge&labelColor=002f65" alt="koha.pro/bridge"></a>
 </p>
@@ -88,6 +89,19 @@ You need plugins enabled in Koha and a superlibrarian account on both servers.
 > For a larger ZIP, switch the site's DNS record to "DNS only" during the import.
 > That exposes the server's IP address, and the server needs its own valid HTTPS
 > certificate. Turn everything back on afterwards.
+
+## Languages
+
+Both plugins follow the staff member's Koha language: English, Spanish, French,
+Welsh, Scottish Gaelic or Irish. Any other language shows English. The public
+progress page opens in the same language, or in the browser's when it's opened
+directly. The import report and error codes stay in English.
+
+The translations are drafts and need a native speaker's review. To correct one,
+edit its file in `export/Koha/Plugin/Pro/Koha/Export/i18n/` or
+`import/Koha/Plugin/Pro/Koha/Import/i18n/`. To add a language, copy a translated
+file such as `fr.inc`, name it after the language's code (`de.inc`), and translate
+the text in quotes. Anything left out shows in English.
 
 ## Server files (optional)
 

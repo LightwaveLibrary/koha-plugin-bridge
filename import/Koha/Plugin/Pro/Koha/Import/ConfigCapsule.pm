@@ -78,7 +78,7 @@ sub optional_items {
         my $dir=File::Spec->catdir($base,@parts);next unless -d $dir;
         eval {find({no_chdir=>1,wanted=>sub {++$images if /$IMAGE/ && !-l $_ && -f _}},$dir)};
     }
-    $found{template_images}=$images ? ['on',"$images files"] : ['none'];
+    $found{template_images}=$images ? ['on',$images] : ['none'];
     return [map {{key=>$_->{key},label=>$_->{label},state=>$found{$_->{key}}[0],detail=>$found{$_->{key}}[1]}} @OPTIONAL];
 }
 # Remove unselected settings, so that their passwords never enter the ZIP.

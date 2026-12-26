@@ -6,6 +6,8 @@ Koha Bridge uses two plugins with matching versions: Export on the source Koha s
 | `koha-bridge-import-VERSION.kpz` | The destination (new) Koha server |
 | `koha-bridge-server-VERSION.tar.gz` | Optional: the destination server, as root |
 
+The plugin pages follow your Koha language: English, Spanish, French, Welsh, Scottish Gaelic or Irish. The translations are drafts that native speakers haven't reviewed yet.
+
 ## Run an export and import
 
 1. Install `koha-bridge-export-VERSION.kpz` on the source through Koha's plugin manager.
