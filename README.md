@@ -9,7 +9,7 @@ A clearer path from the Koha you have to the Koha you're ready for.</p>
 
 <p align="center">
   <a href="https://github.com/LightwaveLibrary/koha-plugin-bridge/releases/latest"><img src="https://img.shields.io/github/v/release/LightwaveLibrary/koha-plugin-bridge?style=for-the-badge&label=release&labelColor=002f65&color=268563" alt="Latest release"></a>
-  <a href="https://github.com/LightwaveLibrary/koha-plugin-bridge/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/LightwaveLibrary/koha-plugin-bridge/release.yml?branch=main&style=for-the-badge&label=build&labelColor=002f65" alt="Build status"></a>
+  <a href="https://github.com/LightwaveLibrary/koha-plugin-bridge/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/LightwaveLibrary/koha-plugin-bridge/release.yml?branch=main&event=push&style=for-the-badge&label=build&labelColor=002f65" alt="Build status"></a>
   <img src="https://img.shields.io/badge/Koha-3.18_to_26.05-23a5e6?style=for-the-badge&labelColor=002f65" alt="Koha 3.18 to 26.05">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL_v3-07448f?style=for-the-badge&labelColor=002f65" alt="License: GPL v3"></a>
   <a href="https://koha.pro/bridge/"><img src="https://img.shields.io/badge/koha.pro-bridge-7ec9ff?style=for-the-badge&labelColor=002f65" alt="koha.pro/bridge"></a>
@@ -107,13 +107,14 @@ refuses a proposal that touches anything else, and saves the previous
 
 To publish a release:
 
-1. Raise `$VERSION` to the same number in `Export.pm` and `Import.pm`, and get
-   the change onto `main`.
-2. On GitHub, open **Actions**, choose **Build and release**, and click **Run
+1. On GitHub, open **Actions**, choose **Build and release**, and click **Run
    workflow**.
+2. Type the version, such as `v0.3.15`, and run it on `main`.
 
-GitHub tests and builds both plugins, then publishes the `.kpz` files, the server
-files and their checksums. It won't replace a version that's already released.
+That one run sets the version in both plugins, tests and builds them, saves the
+new version to `main`, and publishes the release with both `.kpz` files, the
+server files and their checksums. It won't reuse a released version or go back
+to an older one.
 
 To add a new Koha version, run `tools/build_schema_families.py`. It downloads
 Koha's published table lists and updates both plugins.
@@ -122,7 +123,7 @@ Koha's published table lists and updates both plugins.
 | --- | --- |
 | `export/`, `import/` | The two plugins |
 | `server/` | Settings helper, installer and Apache configuration |
-| `tools/` | Generator for the list of Koha versions |
+| `tools/` | Version setter, and generator for the list of Koha versions |
 | `tests/` | Tests |
 
 ## License
